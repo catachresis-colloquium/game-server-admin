@@ -22,6 +22,9 @@ const steam_client = @import("steam_client.zig");
 const deployment_registry = @import("deployment_registry.zig");
 const deployment_loader = @import("deployment_instance_loader.zig");
 const minecraft_live = @import("minecraft_live_collector.zig");
+const cryofall_live = @import("cryofall_live_collector.zig");
+const barotrauma_live = @import("barotrauma_live_collector.zig");
+const boston_live = @import("boston_live_collector.zig");
 
 /// Check if a file exists (Zig 0.15.2 compat — no std.fs.exists).
 fn fileExists(path: []const u8) bool {
@@ -153,23 +156,25 @@ pub fn main() !void {
     }
 }
 
-/// Production instance operations require one explicit document, ID and local
-/// inventory key. No profile discovery or implicit singleton selection exists.
+/// Production instance operations require an explicit ID and local inventory
+/// key. A single document or operator-owned directory may load declarations;
+/// profile discovery and implicit singleton selection are never used.
 fn cmdInstance(a: std.mem.Allocator, args: []const []const u8, out: std.fs.File) void {
     const err = std.fs.File.stderr();
     if (args.len < 1) {
-        err.writeAll("Usage: gsa instance <status|inspect|logs> --file PATH --id ID --host-id KEY [--lines N]\n") catch {};
+        err.writeAll("Usage: gsa instance <status|inspect|logs> (--file PATH | --directory DIR) --id ID --host-id KEY [--lines N]\n") catch {};
         std.process.exit(2);
     }
     const action = args[0];
     var path: ?[]const u8 = null;
+    var directory: ?[]const u8 = null;
     var id: ?[]const u8 = null;
     var host: ?[]const u8 = null;
     var lines: u16 = 100;
     var index: usize = 1;
     while (index < args.len) : (index += 2) {
         if (index + 1 >= args.len) break;
-        if (std.mem.eql(u8, args[index], "--file")) path = args[index + 1] else if (std.mem.eql(u8, args[index], "--id")) id = args[index + 1] else if (std.mem.eql(u8, args[index], "--host-id")) host = args[index + 1] else if (std.mem.eql(u8, args[index], "--lines")) {
+        if (std.mem.eql(u8, args[index], "--file")) path = args[index + 1] else if (std.mem.eql(u8, args[index], "--directory")) directory = args[index + 1] else if (std.mem.eql(u8, args[index], "--id")) id = args[index + 1] else if (std.mem.eql(u8, args[index], "--host-id")) host = args[index + 1] else if (std.mem.eql(u8, args[index], "--lines")) {
             lines = std.fmt.parseInt(u16, args[index + 1], 10) catch 0;
         } else {
             err.writeAll("Unknown instance option.\n") catch {};
@@ -177,13 +182,19 @@ fn cmdInstance(a: std.mem.Allocator, args: []const []const u8, out: std.fs.File)
         }
     }
     const is_inspection = std.mem.eql(u8, action, "inspect") or std.mem.eql(u8, action, "status");
-    if (path == null or id == null or host == null or (!is_inspection and !std.mem.eql(u8, action, "logs"))) {
-        err.writeAll("Explicit --file, --id and --host-id are required; action must be status, inspect or logs.\n") catch {};
+    if ((path == null) == (directory == null) or id == null or host == null or (!is_inspection and !std.mem.eql(u8, action, "logs"))) {
+        err.writeAll("Exactly one of --file or --directory, plus explicit --id and --host-id, is required; action must be status, inspect or logs.\n") catch {};
         std.process.exit(2);
     }
     var registry = deployment_registry.Registry.init(a);
     defer registry.deinit();
-    deployment_loader.loadFile(a, &registry, id.?, path.?) catch {
+    const load_result: anyerror!void = if (path) |file_path|
+        deployment_loader.loadFile(a, &registry, id.?, file_path)
+    else blk: {
+        _ = deployment_loader.loadDirectory(a, &registry, directory.?) catch break :blk error.LoadFailed;
+        break :blk {};
+    };
+    load_result catch {
         err.writeAll("Deployment instance could not be loaded for the requested ID.\n") catch {};
         std.process.exit(1);
     };
@@ -192,7 +203,128 @@ fn cmdInstance(a: std.mem.Allocator, args: []const []const u8, out: std.fs.File)
         std.process.exit(1);
     };
     defer snapshot.deinit();
-    if (is_inspection) {
+    const target = snapshot.lookup(id.?) catch {
+        err.writeAll("The explicit deployment instance ID was not found.\n") catch {};
+        std.process.exit(1);
+    };
+    if (std.mem.eql(u8, target.profile_id, "cryofall")) {
+        var report = cryofall_live.collect(a, &snapshot, id.?, host.?, if (std.mem.eql(u8, action, "logs")) lines else null) catch |failure| {
+            var message: [256]u8 = undefined;
+            const text = std.fmt.bufPrint(&message, "Read-only CryoFall inspection failed ({s}); no lifecycle operation was attempted.\n", .{@errorName(failure)}) catch "Read-only inspection failed.\n";
+            err.writeAll(text) catch {};
+            std.process.exit(1);
+        };
+        defer report.deinit();
+        if (std.mem.eql(u8, action, "logs")) {
+            if (report.logs) |safe_logs| out.writeAll(safe_logs) catch {};
+            out.writeAll("\n") catch {};
+        } else {
+            const safe_output = .{
+                .instance_id = report.instance_id,
+                .profile_id = report.profile_id,
+                .host = report.host,
+                .unit = report.unit,
+                .load_state = report.load_state,
+                .active_state = report.active_state,
+                .main_pid = report.main_pid,
+                .invocation_id = report.invocation_id,
+                .working_directory = report.working_directory,
+                .executable = report.executable,
+                .command = report.command,
+                .process_start_ticks = report.process_start_ticks,
+                .uptime_seconds = report.uptime_seconds,
+                .boot_id = report.boot_id,
+                .sampled_at_unix_seconds = report.sampled_at_unix_seconds,
+                .configured_game_port = report.configured_game_port,
+                .game_socket_bound = report.game_socket_bound,
+                .observed_sockets = report.observed_sockets,
+                .world_activated = report.world_activated,
+                .ready = report.ready,
+                .readiness_evidence = report.readiness_evidence,
+                .client_reachable = report.client_reachable,
+                .client_reachability_evidence = report.client_reachability_evidence,
+                .game_version = report.game_version,
+                .game_version_source = report.game_version_source,
+                .data_path = report.data_path,
+                .config_path = report.config_path,
+                .save_path = report.save_path,
+                .paths_source = report.paths_source,
+                .configured_port_source = report.configured_port_source,
+                .backup_mode = report.backup_mode,
+                .backup_evidence = report.backup_evidence,
+            };
+            const json = std.json.Stringify.valueAlloc(a, safe_output, .{ .whitespace = .indent_2 }) catch {
+                err.writeAll("Inspection serialization failed.\n") catch {};
+                std.process.exit(1);
+            };
+            defer a.free(json);
+            out.writeAll(json) catch {};
+            out.writeAll("\n") catch {};
+        }
+    } else if (std.mem.eql(u8, target.profile_id, "boston-unlocked")) {
+        const output = if (std.mem.eql(u8, action, "logs"))
+            boston_live.logs(a, &snapshot, id.?, host.?, lines) catch {
+                err.writeAll("BostonUnlocked log retrieval failed.\n") catch {};
+                std.process.exit(1);
+            }
+        else
+            boston_live.inspect(a, &snapshot, id.?, host.?) catch {
+                err.writeAll("BostonUnlocked inspection failed.\n") catch {};
+                std.process.exit(1);
+            };
+        defer a.free(output);
+        out.writeAll(output) catch {};
+        out.writeAll("\n") catch {};
+    } else if (std.mem.eql(u8, target.profile_id, "barotrauma")) {
+        if (std.mem.eql(u8, action, "logs")) {
+            const safe_logs = barotrauma_live.collectLogs(a, &snapshot, id.?, host.?, lines) catch |failure| {
+                var message: [256]u8 = undefined;
+                const text = std.fmt.bufPrint(&message, "Read-only Barotrauma log retrieval failed ({s}); no lifecycle operation was attempted.\n", .{@errorName(failure)}) catch "Log retrieval failed.\n";
+                err.writeAll(text) catch {};
+                std.process.exit(1);
+            };
+            defer a.free(safe_logs);
+            out.writeAll(safe_logs) catch {};
+            out.writeAll("\n") catch {};
+            return;
+        }
+        var report = barotrauma_live.collect(a, &snapshot, id.?, host.?) catch |failure| {
+            var message: [256]u8 = undefined;
+            const text = std.fmt.bufPrint(&message, "Read-only Barotrauma inspection failed ({s}); no lifecycle operation was attempted.\n", .{@errorName(failure)}) catch "Read-only inspection failed.\n";
+            err.writeAll(text) catch {};
+            std.process.exit(1);
+        };
+        defer report.deinit();
+        {
+            const safe_output = .{
+                .instance_id = report.instance_id,
+                .profile_id = report.profile_id,
+                .host = report.host,
+                .runtime_identity = report.container,
+                .container_id = report.container_id,
+                .image_id = report.image_id,
+                .state = report.state,
+                .container_init_pid = report.container_init_pid,
+                .sampled_at_unix_seconds = report.sampled_at_unix_seconds,
+                .evidence_source = report.evidence_source,
+                .configured_ports = report.configured_ports,
+                .observed_udp_ports = report.observed_udp_ports,
+                .data_paths = report.data_paths,
+                .config_paths = report.config_paths,
+                .world_paths = report.world_paths,
+                .declared_game_version = report.declared_game_version,
+                .readiness = report.readiness,
+                .readiness_source = report.readiness_source,
+            };
+            const json = std.json.Stringify.valueAlloc(a, safe_output, .{ .whitespace = .indent_2 }) catch {
+                err.writeAll("Inspection serialization failed.\n") catch {};
+                std.process.exit(1);
+            };
+            defer a.free(json);
+            out.writeAll(json) catch {};
+            out.writeAll("\n") catch {};
+        }
+    } else if (is_inspection) {
         var report = minecraft_live.collect(a, &snapshot, id.?, host.?) catch |failure| {
             var message: [256]u8 = undefined;
             const text = std.fmt.bufPrint(&message, "Read-only inspection failed ({s}); no lifecycle operation was attempted.\n", .{@errorName(failure)}) catch "Read-only inspection failed.\n";
