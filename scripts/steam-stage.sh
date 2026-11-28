@@ -6,7 +6,13 @@
 set -euo pipefail
 
 APP_ID=1061710
-INSTALL_DIR="/tmp/cryofall-dedicated-server"
+# A staging directory must survive between runs, so it gets a per-user state
+# path rather than a shared, predictable /tmp name (CWE-377). /tmp is
+# world-writable and its names can be pre-created as symlinks; a per-user
+# directory is not. mktemp is deliberately not used: the next run has to find
+# the previous install.
+STATE_HOME="${XDG_STATE_HOME:-${HOME}/.local/state}"
+INSTALL_DIR="${STATE_HOME}/gsa/cryofall-dedicated-server"
 STEAMCMD_DIR="${HOME}/.local/share/steamcmd"
 DRY_RUN=0
 NO_SYNC=0
