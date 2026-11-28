@@ -5,7 +5,7 @@
 [identity]
 uuid = "09f76bd7-df4b-5494-8aff-1dca67b00488"
 primary-forge = "github"
-primary-owner = "hyperpolymath"
+primary-owner = "catachresis-colloquium"
 canonical-name = "game-server-admin"
 prefixed-name = "ix-game-server-admin"
 
@@ -16,7 +16,7 @@ assigned = "2026-03-22"
 rationale = "Infrastructure tool for universal game server management; secondary gm (game-specific profiles and fingerprinting) and db (VeriSimDB-backed config storage with drift detection)"
 
 [forges]
-github = "hyperpolymath/game-server-admin"
+github = "catachresis-colloquium/game-server-admin"
 gitlab = "hyperpolymath/game-server-admin"
 bitbucket = "hyperpolymath/game-server-admin"
 
@@ -27,10 +27,13 @@ born = "2026-03-22"
 evolved-from = "gossamer/examples/game-server-admin"
 
 # Lifecycle status (added by clade-status-backfill; see gv-clade-index ADR 0006).
-# Identity (uuid) and status are SEPARATE layers: uuid is immortal; phase is a
-# mutable pointer. No phase is terminal (extinct -> active is a legal "Gitassic
-# Park" transition on the same uuid). A rename is NOT a phase change — the old
-# prefixed-name goes to aliases[], uuid and phase are untouched.
+# Identity (uuid) and status are SEPARATE layers: uuid follows the GitHub path
+# (a move or rename there mints a new one, gv-clade-index ADR 0007; a mirror
+# move or a phase change never does); phase is a mutable pointer. No phase is
+# terminal (extinct -> active is a legal "Gitassic Park" transition on the same
+# uuid). A prefixed-name (clade code) change with the GitHub path unchanged is
+# NOT a phase change — the old prefixed-name goes to aliases[], uuid and phase
+# are untouched.
 [status]
 # One of: reserved incubating active dormant | merged superseded archived extinct
 phase = "active"
