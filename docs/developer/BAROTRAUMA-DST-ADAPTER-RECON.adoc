@@ -32,11 +32,12 @@ CryoFall, Valheim and Minecraft Java; it is not an implemented Barotrauma/DST
 provisioner. Its document IDs derive from profile IDs, so do not reuse them for
 multiple installations.
 
-container/cryofall provides a Quadlet/entrypoint/backup example, but its Quadlet
-Requires=gsa-verisimdb.service would make that server depend on a GSA component.
-That is an existing compatibility artifact, left unchanged here, and must NOT
-be copied into these designs. Its tar-on-live-directory backup is not evidence
-of application consistency for Barotrauma or DST.
+The former `container/cryofall` Quadlet/entrypoint/backup example has since been
+retired; its `Requires=gsa-verisimdb.service` made that server depend on a GSA
+component, and its tar-on-live-directory backup was not evidence of application
+consistency. Nothing may reintroduce either pattern for Barotrauma or DST:
+a game unit is independent of GSA, and a live-directory archive is not a
+checkpoint.
 
 == Barotrauma
 
