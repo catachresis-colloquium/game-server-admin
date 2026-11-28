@@ -70,8 +70,9 @@ podman ps | grep gsa-verisimdb
 curl -sf http://[::1]:8090/health
 ```
 
-The same pattern applies to `gsa-verisimdb-backup` and to the per-game units
-(e.g. `container/cryofall/gsa-cryofall.container`).
+The same pattern applies to `gsa-verisimdb-backup`. GSA itself ships no
+per-game Quadlet: a game unit belongs to the host that runs that game, is
+independent of GSA, and must not depend on GSA or VeriSimDB for startup.
 
 ## Building the image
 
@@ -93,7 +94,6 @@ It expects `gsa-verisimdb` reachable on `:8090` (override with
 | `container/entrypoint.sh` | execs the `gsa` binary |
 | `container/verisimdb/` | main-instance quadlet + `config.a2ml`, `schema/`, `queries/*.vcl` |
 | `container/verisimdb-backup/` | backup-instance quadlet (game saves) |
-| `container/cryofall/` | example per-game quadlet + `Settings.xml` + backup script |
 | `container/compose.toml`, `compose.example.toml` | compose reference (quadlets are canonical) |
 | `container/deploy.k9.ncl` | Nickel deployment descriptor |
 
