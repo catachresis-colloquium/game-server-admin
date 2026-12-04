@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   mirror:
-    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@75d38f80b6cb41e9785cf6f0c6ecf60846db7519
+    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@64a9d9e8e0aa53388f097aa442235fbf291fef61
     # Forward only this reusable's declared credentials; never inherit every secret.
     secrets:
       GITLAB_SSH_KEY: ${{ secrets.GITLAB_SSH_KEY }}

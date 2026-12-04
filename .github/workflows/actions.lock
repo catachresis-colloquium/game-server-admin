@@ -42,7 +42,8 @@ workflows:
     '.github/workflows/instant-sync.yml': []
     '.github/workflows/label-triage.yml': []
     '.github/workflows/labels.yml': []
-    '.github/workflows/mirror.yml': []
+    '.github/workflows/mirror.yml':
+        - 'metadatastician/standards@64a9d9e8e0aa53388f097aa442235fbf291fef61'
     '.github/workflows/push-email-notify.yml':
         - 'hyperpolymath/smtp-notify-action@c1c9fa07992a02c1fd3d67a0dc1b08cccb852aef'
     '.github/workflows/release.yml':
@@ -146,6 +147,13 @@ dependencies:
         commit: 'sha1-c1c9fa07992a02c1fd3d67a0dc1b08cccb852aef'
         owner_id: 6759885
         repo_id: 1352485172
+    'metadatastician/standards@64a9d9e8e0aa53388f097aa442235fbf291fef61':
+        ref: '64a9d9e8e0aa53388f097aa442235fbf291fef61'
+        commit: 'sha1-64a9d9e8e0aa53388f097aa442235fbf291fef61'
+        owner_id: 297579217
+        repo_id: 1116521501
+        uses:
+            - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
     'metadatastician/standards@b8f60511e76c9015d86990317162dce653c92fe1':
         ref: 'b8f60511e76c9015d86990317162dce653c92fe1'
         commit: 'sha1-b8f60511e76c9015d86990317162dce653c92fe1'
